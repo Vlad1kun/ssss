@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор дуги R13.6 (Syntec)</title>
+<style>
+  :root {
+    --bg: #12161f;
+    --card: #1c2331;
+    --text: #e8eef7;
+    --muted: #98a6bc;
+    --accent: #38bdf8;
+    --ok: #4ade80;
+    --warn: #f87171;
+    --border: #2e3a4f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 12px; color: var(--accent); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; color: #cbd5e1; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+  input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #0d1117;
+    color: var(--text);
+    font-size: 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1 1 200px; }
+  .btn {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: #06121c;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.secondary { background: #334155; color: #e2e8f0; }
+  .result-box {
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #0d1117;
+    border-left: 4px solid var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .big { font-size: 1.35rem; font-weight: 700; color: var(--ok); }
+  .neg { color: #fca5a5; }
+  .pos { color: #86efac; }
+  .err { color: var(--warn); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+  th { color: var(--muted); font-weight: 600; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .quick button {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0d1117;
+    color: var(--text);
+    cursor: pointer;
+    font-family: ui-monospace, monospace;
+  }
+  .quick button:hover { border-color: var(--accent); }
+  .note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Калькулятор дуги R13.6 — пересчёт Z ↔ X</h1>
+
+  <!-- Параметры дуги -->
+  <div class="card">
+    <h2>1. Параметры дуги (можно менять)</h2>
+    <div class="grid">
+      <div>
+        <label>Центр Xc</label>
+        <input type="number" id="xc" step="0.0000001" value="83.5497589304">
+      </div>
+      <div>
+        <label>Центр Zc</label>
+        <input type="number" id="zc" step="0.0000001" value="0.5281454926">
+      </div>
+      <div>
+        <label>Радиус R</label>
+        <input type="number" id="r" step="0.01" value="13.6">
+      </div>
+      <div>
+        <label>Опорная точка Z0 (от неё считаем ΔX)</label>
+        <input type="number" id="z0" step="0.1" value="0">
+      </div>
+    </div>
+    <div class="note">Формула: X(Z) = Xc + √(R² − (Z − Zc)²) — правая ветвь дуги.</div>
+  </div>
+
+  <!-- Прямой расчёт: по Z найти X -->
+  <div class="card">
+    <h2>2. Знаю Z → найти X и смещение ΔX</h2>
+    <div class="row">
+      <div>
+        <label>Введите Z (мм)</label>
+        <input type="number" id="inZ" step="0.1" value="-5">
+      </div>
+      <div style="flex:0 0 auto;">
+        <button class="btn" onclick="calcFromZ()">Посчитать X</button>
+      </div>
+    </div>
+    <div class="quick">
+      <span style="color:var(--muted);font-size:0.85rem;align-self:center;">Быстро:</span>
+      <button onclick="setZAndCalc(0)">Z = 0</button>
+      <button onclick="setZAndCalc(-1)">Z = -1</button>
+      <button onclick="setZAndCalc(-2)">Z = -2</button>
+      <button onclick="setZAndCalc(-3)">Z = -3</button>
+      <button onclick="setZAndCalc(-4)">Z = -4</button>
+      <button onclick="setZAndCalc(-5)">Z = -5</button>
+    </div>
+    <div id="resZ" class="result-box">Введите Z и нажмите «Посчитать X».</div>
+  </div>
+
+  <!-- Обратный расчёт: по X найти Z -->
+  <div class="card">
+    <h2>3. Знаю X → найти Z</h2>
+    <div class="row">
+      <div>
+        <label>Введите X (мм)</label>
+        <input type="number" id="inX" step="0.001" value="95.9755">
+      </div>
+      <div style="flex:0 0 auto;">
+        <button class="btn" onclick="calcFromX()">Посчитать Z</button>
+      </div>
+    </div>
+    <div id="resX" class="result-box">Введите X и нажмите «Посчитать Z».</div>
+  </div>
+
+  <!-- Сдвиг корректора -->
+  <div class="card">
+    <h2>4. Сдвиг корректора: есть текущая Z, сдвинули на ΔZ — что с X?</h2>
+    <div class="grid">
+      <div>
+        <label>Текущая Z (мм)</label>
+        <input type="number" id="curZ" step="0.1" value="0">
+      </div>
+      <div>
+        <label>Сдвиг по Z, ΔZ (мм, например -1 или +1)</label>
+        <input type="number" id="dZ" step="0.1" value="-1">
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="btn" onclick="calcShift()">Посчитать сдвиг</button>
+      </div>
+    </div>
+    <div id="resShift" class="result-box">Укажите текущую Z и сдвиг ΔZ.</div>
+  </div>
+
+  <!-- Таблица -->
+  <div class="card">
+    <h2>5. Таблица по шагам (0 → -5 мм)</h2>
+    <div id="tableWrap"></div>
+  </div>
+</div>
+
+<script>
+function getParams() {
+  return {
+    xc: parseFloat(document.getElementById('xc').value),
+    zc: parseFloat(document.getElementById('zc').value),
+    R: parseFloat(document.getElementById('r').value),
+    z0: parseFloat(document.getElementById('z0').value)
+  };
+}
+
+// X по Z (правая ветвь)
+function getX(z, p) {
+  const dz = z - p.zc;
+  const under = p.R * p.R - dz * dz;
+  if (under < 0) return null;
+  return p.xc + Math.sqrt(under);
+}
+
+// Z по X (нижняя ветвь, т.к. рабочая зона Z < Zc)
+function getZ(x, p) {
+  const dx = x - p.xc;
+  const under = p.R * p.R - dx * dx;
+  if (under < 0) return null;
+  return p.zc - Math.sqrt(under);
+}
+
+// Локальный коэффициент dX/dZ (положителен: при движении Z в минус X уменьшается)
+function getRate(z, p) {
+  const dz = z - p.zc;
+  const under = p.R * p.R - dz * dz;
+  if (under <= 0) return null;
+  return (p.zc - z) / Math.sqrt(under);
+}
+
+function fmt(v, digits = 4) {
+  if (v === null || isNaN(v)) return '—';
+  return v.toFixed(digits).replace('.', ',');
+}
+
+function setZAndCalc(z) {
+  document.getElementById('inZ').value = z;
+  calcFromZ();
+}
+
+function calcFromZ() {
+  const p = getParams();
+  const z = parseFloat(document.getElementById('inZ').value);
+  const out = document.getElementById('resZ');
+
+  const x = getX(z, p);
+  if (x === null) {
+    out.innerHTML = '<span class="err">Ошибка: точка Z вне радиуса дуги (|Z − Zc| > R).</span>';
+    return;
+  }
+  const x0 = getX(p.z0, p);
+  const dX = x0 !== null ? x - x0 : null;
+  const rate = getRate(z, p);
+  const signClass = dX < 0 ? 'neg' : 'pos';
+
+  out.innerHTML = `
+    <div>При <b>Z = ${fmt(z, 4)}</b> координата:</div>
+    <div class="big">X = ${fmt(x, 6)}</div>
+    <div>Смещение от Z0 (${fmt(p.z0, 3)}): 
+      <b class="${signClass}">ΔX = ${dX !== null ? fmt(dX, 6) : '—'} мм</b>
+    </div>
+    <div>Локальный наклон в этой точке: 
+      на 1 мм по Z → ΔX ≈ <b>${rate !== null ? fmt(rate, 4) : '—'} мм</b>
+      (при движении Z в минус X уменьшается)
+    </div>
+    <div style="color:var(--muted);font-size:0.85rem;margin-top:6px;">
+      Остаток до центра по Z: ${fmt(z - p.zc, 4)} мм; ветвь: X &gt; Xc.
+    </div>
+  `;
+}
+
+function calcFromX() {
+  const p = getParams();
+  const x = parseFloat(document.getElementById('inX').value);
+  const out = document.getElementById('resX');
+
+  if (x < p.xc || x > p.xc + p.R) {
+    out.innerHTML = '<span class="err">Ошибка: X вне диапазона [Xc; Xc+R].</span>';
+    return;
+  }
+  const z = getZ(x, p);
+  const x0 = getX(p.z0, p);
+  const z_ref_for_sameX = null;
+
+  // Найдём Z для опорного X0
+  const zOfX0 = x0 !== null ? getZ(x0, p) : null;
+  const dZ = (zOfX0 !== null) ? (z - zOfX0) : null;
+
+  out.innerHTML = `
+    <div>При <b>X = ${fmt(x, 6)}</b> координата:</div>
+    <div class="big">Z = ${fmt(z, 6)}</div>
+    <div>Смещение по Z относительно точки с X(Z0=${fmt(p.z0,3)}) = ${fmt(x0,4)}:
+      <b>ΔZ = ${dZ !== null ? fmt(dZ, 6) : '—'} мм</b>
+    </div>
+  `;
+}
+
+function calcShift() {
+  const p = getParams();
+  const z1 = parseFloat(document.getElementById('curZ').value);
+  const dz = parseFloat(document.getElementById('dZ').value);
+  const out = document.getElementById('resShift');
+
+  const z2 = z1 + dz;
+  const x1 = getX(z1, p);
+  const x2 = getX(z2, p);
+  if (x1 === null || x2 === null) {
+    out.innerHTML = '<span class="err">Ошибка: одна из точек выходит за пределы дуги.</span>';
+    return;
+  }
+  const dX = x2 - x1;
+  const rate = getRate(z1, p);
+  const signClass = dX < 0 ? 'neg' : 'pos';
+
+  out.innerHTML = `
+    <div>Было: Z1 = <b>${fmt(z1,4)}</b> → X1 = <b>${fmt(x1,6)}</b></div>
+    <div>Стало: Z2 = <b>${fmt(z2,4)}</b> → X2 = <b>${fmt(x2,6)}</b></div>
+    <div>Изменение диаметра/координаты X:
+      <b class="${signClass}">ΔX = ${fmt(dX,6)} мм</b>
+    </div>
+    <div style="color:var(--muted);font-size:0.85rem;">
+      Локальный коэффициент в начале сдвига (Z1): ${rate !== null ? fmt(rate,4) : '—'} мм X на 1 мм Z
+    </div>
+  `;
+}
+
+function buildTable() {
+  const p = getParams();
+  const wrap = document.getElementById('tableWrap');
+  const x0 = getX(0, p);
+  if (x0 === null) {
+    wrap.innerHTML = '<span class="err">Проверьте параметры дуги.</span>';
+    return;
+  }
+
+  let rows = `
+    <table>
+      <thead>
+        <tr>
+          <th>Шаг Z</th>
+          <th>X в начале</th>
+          <th>X в конце</th>
+          <th>Изменение X за шаг</th>
+          <th>Средний коэфф. X/Z</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  for (let i = 0; i >= -4; i--) {
+    const zA = i;
+    const zB = i - 1;
+    const xA = getX(zA, p);
+    const xB = getX(zB, p);
+    if (xA === null || xB === null) continue;
+    const d = xB - xA;
+    const avg = d / (zB - zA); // при -1 даст положительное значение наклона
+    rows += `
+      <tr>
+        <td>${zA} → ${zB}</td>
+        <td>${fmt(xA, 4)}</td>
+        <td>${fmt(xB, 4)}</td>
+        <td class="${d < 0 ? 'neg' : 'pos'}">${fmt(d, 4)}</td>
+        <td>${fmt(Math.abs(avg), 4)}</td>
+      </tr>
+    `;
+  }
+
+  const xEnd = getX(-5, p);
+  if (xEnd !== null) {
+    const total = xEnd - x0;
+    rows += `
+      <tr>
+        <td><b>Итого 0 → -5</b></td>
+        <td><b>${fmt(x0, 4)}</b></td>
+        <td><b>${fmt(xEnd, 4)}</b></td>
+        <td class="neg"><b>${fmt(total, 4)}</b></td>
+        <td>${fmt(Math.abs(total / 5), 4)}</td>
+      </tr>
+    `;
+  }
+  rows += `</tbody></table>`;
+  wrap.innerHTML = rows;
+}
+
+// Пересчёт при изменении параметров
+['xc','zc','r','z0'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    buildTable();
+    calcFromZ();
+    calcFromX();
+  });
+});
+
+// Старт
+buildTable();
+calcFromZ();
+calcFromX();
+calcShift();
+</script>
+</body>
+</html>
